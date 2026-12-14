@@ -114,8 +114,7 @@ final class TotalCommand extends SymfonyCommand
 Build the project and run the command:
 
 ```bash
-skernel build
-php bin/bootstrap.php invoice:total
+skernel run invoice:total
 ```
 
 It prints:

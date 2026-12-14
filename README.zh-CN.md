@@ -114,8 +114,7 @@ final class TotalCommand extends SymfonyCommand
 构建项目并运行命令：
 
 ```bash
-skernel build
-php bin/bootstrap.php invoice:total
+skernel run invoice:total
 ```
 
 它会打印：
