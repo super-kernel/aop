@@ -150,7 +150,7 @@ Total: 1190
 
 ## 文档
 
-开发者文档介绍了目标、通知、自我织入、类何时以及如何被织入、构建时的代理、支持的源码、每条错误消息以及不要这样做的事情：[SuperKernel AOP](https://github.com/super-kernel/.github/blob/main/docs/components/aop.zh-CN.md)。
+开发者文档介绍了目标、通知、自我织入、类何时以及如何被织入、构建时的代理、支持的源码、每条错误消息以及不要这样做的事情：[SuperKernel AOP](https://github.com/super-kernel/.github/blob/main/docs/zh-CN/components/aop.md)。
 
 ## 许可证
 

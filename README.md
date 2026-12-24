@@ -150,7 +150,7 @@ Total: 1190
 
 ## Documentation
 
-The developer documentation describes targets, advice, self-weaving, when and how classes are woven, build-time proxies, supported source, every error message, and what not to do: [SuperKernel AOP](https://github.com/super-kernel/.github/blob/main/docs/components/aop.md).
+The developer documentation describes targets, advice, self-weaving, when and how classes are woven, build-time proxies, supported source, every error message, and what not to do: [SuperKernel AOP](https://github.com/super-kernel/.github/blob/main/docs/en/components/aop.md).
 
 ## License
 
