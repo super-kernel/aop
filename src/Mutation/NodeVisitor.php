@@ -21,6 +21,11 @@ use SuperKernel\Aop\Runtime\Tracker;
 
 use function in_array;
 
+/**
+ * Rewrites the methods of a woven class while Mutator transforms its source.
+ *
+ * @internal
+ */
 final class NodeVisitor extends NodeVisitorAbstract
 {
     /** @param non-empty-string|null $sourceLocation The source's package-relative location from SourceMetadata */
@@ -28,6 +33,10 @@ final class NodeVisitor extends NodeVisitorAbstract
     {
     }
 
+    /**
+     * @throws LogicException When a method returns by reference, has a reference, variadic, or hooked promoted
+     *                        parameter, or uses a generator, a static local, or a method or line magic constant
+     */
     public function leaveNode(Node $node): ?Node
     {
         if (null !== $this->sourceLocation) {

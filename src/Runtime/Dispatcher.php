@@ -15,6 +15,9 @@ use function is_string;
 use function str_contains;
 use function strtolower;
 
+/**
+ * Runs the callbacks registered for a woven class or method, then the original method.
+ */
 final class Dispatcher
 {
     /** @var array<string, Closure(ProceedingJoinPoint): mixed> */
@@ -44,7 +47,13 @@ final class Dispatcher
         self::$interceptors[strtolower($target)] = $callback(...);
     }
 
-    /** @throws Throwable */
+    /**
+     * Generated proxies call it for every call to a woven method.
+     *
+     * @throws Throwable What a callback, an aspect, or the original method raises
+     *
+     * @internal
+     */
     public static function dispatch(ProceedingJoinPoint $point): mixed
     {
         $instance = $point->getInstance();

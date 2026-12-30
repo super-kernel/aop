@@ -14,6 +14,9 @@ use function array_merge;
 use function ltrim;
 use function strtolower;
 
+/**
+ * Lists the classes declared with #[Aspect] and the target classes and methods they weave.
+ */
 final readonly class AspectCollector
 {
     /** @var array<class-string, Aspect> */
