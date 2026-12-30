@@ -15,6 +15,13 @@ use SuperKernel\Event\BeforeApplicationStart;
 
 use const PHP_INT_MAX;
 
+/**
+ * Registers the weaving loader before the application starts.
+ *
+ * DI and the event dispatcher discover it through #[Listener].
+ *
+ * @internal
+ */
 #[Listener(PHP_INT_MAX)]
 final readonly class BeforeApplicationStartListener implements ListenerInterface
 {

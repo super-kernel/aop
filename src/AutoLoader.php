@@ -28,7 +28,13 @@ use function sprintf;
 use function strtolower;
 use function trait_exists;
 
-/** Loads declared target classes through AOP weaving and Mimic's source drivers. */
+/**
+ * Loads declared target classes through AOP weaving and Mimic's source drivers.
+ *
+ * Generated proxies and the AOP listeners use it; applications do not call it.
+ *
+ * @internal
+ */
 final class AutoLoader
 {
     /** @var array<string, true> */

@@ -9,6 +9,9 @@ use ReflectionClass;
 use ReflectionMethod;
 use SuperKernel\Aop\Contract\ProceedingJoinPointInterface;
 
+/**
+ * The join point of one call to a woven method, passed to aspects and to callbacks of Dispatcher::intercept().
+ */
 final readonly class ProceedingJoinPoint implements ProceedingJoinPointInterface
 {
     /**

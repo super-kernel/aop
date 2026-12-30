@@ -12,6 +12,9 @@ use SuperKernel\Aop\Runtime\SourceMetadata;
 use SuperKernel\Attribute\Provider;
 use SuperKernel\Mimic\Contract\MutatorInterface;
 
+/**
+ * Transforms a target class's source so that its methods run through Dispatcher, for super-kernel/mimic.
+ */
 #[Provider(MutatorInterface::class)]
 final readonly class Mutator implements MutatorInterface
 {

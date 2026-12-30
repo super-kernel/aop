@@ -14,6 +14,13 @@ use SuperKernel\Contract\ListenerInterface;
 use SuperKernel\Event\ApplicationBuild;
 use Throwable;
 
+/**
+ * Prepares the woven sources when `skernel build` dispatches ApplicationBuild.
+ *
+ * DI and the event dispatcher discover it through #[Listener].
+ *
+ * @internal
+ */
 #[Listener]
 final readonly class ApplicationBuildListener implements ListenerInterface
 {
