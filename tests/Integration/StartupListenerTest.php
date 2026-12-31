@@ -11,9 +11,12 @@ use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\ListenerProviderInterface;
 use ReflectionClass;
+use ReflectionException;
 use stdClass;
 use SuperKernel;
+use SuperKernel\Annotator\AnnotationCollector;
 use SuperKernel\Annotator\Model\AttributeMetadata;
+use SuperKernel\Annotator\Model\PackageAnnotations;
 use SuperKernel\Aop\Attribute\Aspect;
 use SuperKernel\Aop\AutoLoader;
 use SuperKernel\Aop\Collector\AspectCollector;
@@ -21,6 +24,7 @@ use SuperKernel\Aop\Listener\BeforeApplicationStartListener;
 use SuperKernel\Aop\Mutation\Mutator;
 use SuperKernel\Aop\Runtime\SourceMetadata;
 use SuperKernel\Aop\Tests\Fixture\FollowingStartupListener;
+use SuperKernel\Aop\Tests\Fixture\PeerStartupListener;
 use SuperKernel\Aop\Tests\Fixture\RecordingAspect;
 use SuperKernel\Aop\Tests\Fixture\SelectedService;
 use SuperKernel\Aop\Tests\Fixture\UnmarkedService;
@@ -28,17 +32,20 @@ use SuperKernel\Attribute\Listener;
 use SuperKernel\Contract\AnnotationCollectorInterface;
 use SuperKernel\Contract\ApplicationInterface;
 use SuperKernel\Contract\AutoLoaderInterface;
+use SuperKernel\Contract\ListenerInterface;
 use SuperKernel\Contract\PackageManagerInterface;
 use SuperKernel\Contract\VendorDirInterface;
+use SuperKernel\Di\Container;
 use SuperKernel\Event\BeforeApplicationStart;
 use SuperKernel\EventDispatcher\EventDispatcher;
-use SuperKernel\EventDispatcher\Provider\ListenerProviderProvider;
 use SuperKernel\Mimic\Driver\FileDriver;
 use SuperKernel\Mimic\Driver\StreamDriver;
 use SuperKernel\Mimic\MimicFactory;
+use SuperKernel\Testing\TestContainer;
 use TypeError;
 
 use function array_slice;
+use function array_values;
 use function class_exists;
 use function iterator_to_array;
 use function spl_autoload_functions;
@@ -52,12 +59,15 @@ use const PHP_INT_MAX;
 #[PreserveGlobalState(false)]
 final class StartupListenerTest extends TestCase
 {
-    /** @throws ContainerExceptionInterface when a test listener cannot be resolved */
+    /**
+     * @throws ReflectionException         when a declaration cannot be collected
+     * @throws ContainerExceptionInterface when a test listener cannot be resolved
+     */
     public function testDiscoveredStartupListenerRunsInTheHighestPriorityGroup(): void
     {
         $listener = $this->emptyListener();
         $following = new FollowingStartupListener();
-        $provider = $this->provider($listener, $following, PHP_INT_MAX - 1);
+        $provider = $this->provider($listener, $following);
         $application = $this->createStub(ApplicationInterface::class);
         $event = new BeforeApplicationStart($application);
         $callbacks = iterator_to_array($provider->getListenersForEvent($event), false);
@@ -77,12 +87,15 @@ final class StartupListenerTest extends TestCase
         $this->assertSame([], iterator_to_array($provider->getListenersForEvent(new stdClass()), false));
     }
 
-    /** @throws ContainerExceptionInterface when a test listener cannot be resolved */
+    /**
+     * @throws ReflectionException         when a declaration cannot be collected
+     * @throws ContainerExceptionInterface when a test listener cannot be resolved
+     */
     public function testEqualMaximumPrioritiesPreserveDiscoveryOrder(): void
     {
         $listener = $this->emptyListener();
-        $peer = new FollowingStartupListener();
-        $provider = $this->provider($listener, $peer, PHP_INT_MAX);
+        $peer = new PeerStartupListener();
+        $provider = $this->provider($listener, $peer, true);
         $event = new BeforeApplicationStart($this->createStub(ApplicationInterface::class));
         $callbacks = iterator_to_array($provider->getListenersForEvent($event), false);
 
@@ -245,39 +258,65 @@ final class StartupListenerTest extends TestCase
         return new AspectCollector($collector);
     }
 
-    /** @throws ContainerExceptionInterface when a test listener cannot be resolved */
+    /**
+     * @throws ReflectionException         when a declaration cannot be collected
+     * @throws ContainerExceptionInterface when the listener provider cannot be created
+     */
     private function provider(
         BeforeApplicationStartListener $listener,
-        FollowingStartupListener       $peer,
-        int                            $peerPriority,
+        ListenerInterface              $peer,
+        bool                           $peerPackageFirst = false,
     ): ListenerProviderInterface
     {
-        $reflection = new ReflectionClass($listener);
-        $attributes = $reflection->getAttributes(Listener::class);
+        $attributes = new ReflectionClass($listener)->getAttributes(Listener::class);
         $this->assertCount(1, $attributes);
-        $attribute = $attributes[0]->newInstance();
-        $this->assertSame(PHP_INT_MAX, $attribute->priority);
-        $collector = $this->createMock(AnnotationCollectorInterface::class);
-        $collector->expects($this->once())->method('getClassesWithAttribute')->with(Listener::class)->willReturn([
-            SuperKernel\Aop\Tests\Fixture\FollowingStartupListener::class => [
-                new SuperKernel\Annotator\Model\AttributeMetadata(new SuperKernel\Attribute\Listener($peerPriority)),
-            ],
-            SuperKernel\Aop\Listener\BeforeApplicationStartListener::class => [
-                new SuperKernel\Annotator\Model\AttributeMetadata($attribute),
-            ],
-        ]);
-        $container = $this->createStub(ContainerInterface::class);
-        $container->method('get')->willReturnMap([
-            [
-                SuperKernel\Aop\Listener\BeforeApplicationStartListener::class,
-                $listener,
-            ],
-            [
-                SuperKernel\Aop\Tests\Fixture\FollowingStartupListener::class,
-                $peer,
-            ],
-        ]);
+        $this->assertSame(PHP_INT_MAX, $attributes[0]->newInstance()->priority);
+        $classes = [
+            SuperKernel\EventDispatcher\Provider\ListenerProviderProvider::class,
+            SuperKernel\Aop\Listener\BeforeApplicationStartListener::class,
+        ];
+        $entries = [
+            BeforeApplicationStartListener::class => $listener,
+            $peer::class                          => $peer,
+        ];
 
-        return new ListenerProviderProvider($container)($collector);
+        if ($peerPackageFirst) {
+            // The two records stand for a build in which the peer's package comes before aop's.
+            $container = new Container(new AnnotationCollector([
+                self::record('test/peer', [
+                    $peer::class,
+                ]),
+                self::record('test/aop', $classes),
+            ]), $entries);
+        } else {
+            $container = TestContainer::create([
+                ...$classes,
+                $peer::class,
+            ], $entries);
+        }
+
+        $provider = $container->get(ListenerProviderInterface::class);
+        $this->assertInstanceOf(ListenerProviderInterface::class, $provider);
+
+        return $provider;
+    }
+
+    /**
+     * @param non-empty-string   $package
+     * @param list<class-string> $classes
+     *
+     * @throws ReflectionException when a declaration cannot be collected
+     */
+    private static function record(string $package, array $classes): PackageAnnotations
+    {
+        $collected = array_values(TestContainer::collector($classes)->getPackages())[0];
+
+        return new PackageAnnotations(
+            $package,
+            null,
+            $collected->classAttributes(),
+            $collected->methodAttributes(),
+            $collected->propertyAttributes(),
+        );
     }
 }

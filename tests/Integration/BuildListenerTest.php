@@ -10,6 +10,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\ListenerProviderInterface;
+use ReflectionException;
 use stdClass;
 use SuperKernel;
 use SuperKernel\Annotator\Model\AttributeMetadata;
@@ -22,16 +23,15 @@ use SuperKernel\Aop\Runtime\SourceMetadata;
 use SuperKernel\Aop\Tests\Fixture\SelectedService;
 use SuperKernel\Aop\Tests\Fixture\UnmarkedService;
 use SuperKernel\Aop\Tests\Fixture\VendorDirectory;
-use SuperKernel\Attribute\Listener;
 use SuperKernel\Autoloader\AutoLoader as AutoloaderAutoLoader;
 use SuperKernel\Contract\AnnotationCollectorInterface;
 use SuperKernel\Contract\PackageManagerInterface;
 use SuperKernel\Event\ApplicationBuild;
 use SuperKernel\EventDispatcher\EventDispatcher;
-use SuperKernel\EventDispatcher\Provider\ListenerProviderProvider;
 use SuperKernel\Mimic\Driver\FileDriver;
 use SuperKernel\Mimic\Driver\StreamDriver;
 use SuperKernel\Mimic\MimicFactory;
+use SuperKernel\Testing\TestContainer;
 use Throwable;
 use TypeError;
 
@@ -69,20 +69,11 @@ final class BuildListenerTest extends TestCase
         $container = $this->createMock(ContainerInterface::class);
         $listener = new ApplicationBuildListener($aspects, $container);
         $loader = new AutoLoader($aspects, $shared, $this->mimic($shared), $container, $this->sources($shared));
-        $container->expects($this->exactly(2))->method('get')->willReturnMap([
-            [
-                SuperKernel\Aop\Listener\ApplicationBuildListener::class,
-                $listener,
-            ],
-            [
-                SuperKernel\Aop\AutoLoader::class,
-                $loader,
-            ],
-        ]);
+        $container->expects($this->once())->method('get')->with(AutoLoader::class)->willReturn($loader);
         $stack = spl_autoload_functions();
         $event = new ApplicationBuild();
 
-        $this->assertSame($event, new EventDispatcher($this->provider($container))->dispatch($event));
+        $this->assertSame($event, new EventDispatcher($this->provider($listener))->dispatch($event));
 
         $this->assertSame([
             $this->vendor->path . '/.cache/mimic/SuperKernel.Aop.Tests.Fixture.SelectedService.tpl',
@@ -167,17 +158,21 @@ final class BuildListenerTest extends TestCase
         return $packages;
     }
 
-    /** @throws ContainerExceptionInterface When the build listener cannot be resolved */
-    private function provider(ContainerInterface $container): ListenerProviderInterface
+    /**
+     * @throws ReflectionException         When a declaration cannot be collected
+     * @throws ContainerExceptionInterface When the listener provider cannot be created
+     */
+    private function provider(ApplicationBuildListener $listener): ListenerProviderInterface
     {
-        $collector = $this->createMock(AnnotationCollectorInterface::class);
-        $collector->expects($this->once())->method('getClassesWithAttribute')->with(Listener::class)->willReturn([
-            SuperKernel\Aop\Listener\ApplicationBuildListener::class => [
-                new SuperKernel\Annotator\Model\AttributeMetadata(new SuperKernel\Attribute\Listener()),
-            ],
-        ]);
+        $provider = TestContainer::create([
+            SuperKernel\EventDispatcher\Provider\ListenerProviderProvider::class,
+            SuperKernel\Aop\Listener\ApplicationBuildListener::class,
+        ], [
+            ApplicationBuildListener::class => $listener,
+        ])->get(ListenerProviderInterface::class);
+        $this->assertInstanceOf(ListenerProviderInterface::class, $provider);
 
-        return new ListenerProviderProvider($container)($collector);
+        return $provider;
     }
 
     /** @return non-empty-string */
