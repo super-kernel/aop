@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace SuperKernel\Aop\Tests\Fixture;
 
 use SuperKernel;
+use SuperKernel\Attribute\Listener;
 use SuperKernel\Contract\ListenerInterface;
 use SuperKernel\Event\BeforeApplicationStart;
 
+use const PHP_INT_MAX;
+
+#[Listener(PHP_INT_MAX - 1)]
 final class FollowingStartupListener implements ListenerInterface
 {
     /** @var list<object> */
