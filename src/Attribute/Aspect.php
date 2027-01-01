@@ -17,8 +17,7 @@ use function preg_match;
 #[Attribute(Attribute::TARGET_CLASS)]
 final readonly class Aspect
 {
-    private const string CLASS_NAME_PATTERN = '/\A\\\\?[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*'
-        . '(?:\\\\[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*)*\z/';
+    private const string CLASS_NAME_PATTERN = '/\A\\\\?[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*(?:\\\\[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*)*\z/';
 
     private const string MEMBER_NAME_PATTERN = '/\A[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*\z/';
 
